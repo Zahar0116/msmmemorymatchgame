@@ -1,0 +1,253 @@
+KinderPengui11, [17/11/2025 12:41 AM]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MSM Memory Game (Responsive)</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: url('background.jpg') center/cover no-repeat fixed;
+            text-align: center;
+            color: white;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            text-shadow: 2px 2px 5px black;
+            font-size: 2.2rem;
+        }
+
+        #difficulty-buttons button {
+            padding: 12px 22px;
+            margin: 5px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            background: #32a852;
+            color: white;
+        }
+
+        /* Responsive Board */
+        #game-board {
+            margin: 20px auto;
+            display: grid;
+            gap: 10px;
+            justify-content: center;
+            width: 100%;
+            max-width: 700px;
+        }
+
+        /* Responsive Cards */
+        .card {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 1; /* makes cards ALWAYS square */
+            max-width: 120px;
+            cursor: pointer;
+            transform-style: preserve-3d;
+            transition: transform 0.4s;
+        }
+
+        .card.flip {
+            transform: rotateY(180deg);
+        }
+
+        .front, .back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 10px;
+            backface-visibility: hidden;
+        }
+
+        .front {
+            transform: rotateY(180deg);
+        }
+
+        .back {
+            background: url('card-back.png') center/cover no-repeat;
+        }
+
+        #win-message {
+            display: none;
+            font-size: 2rem;
+            margin-top: 15px;
+            text-shadow: 1px 1px 4px black;
+        }
+
+        /* --- MOBILE STYLES --- */
+        @media (max-width: 600px) {
+            h1 {
+                font-size: 1.7rem;
+            }
+            #difficulty-buttons button {
+                width: 90%;
+                margin: 6px auto;
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<h1>My Singing Monsters – Memory Match</h1>
+
+<div id="difficulty-buttons">
+    <button onclick="startGame('easy')">Easy</button>
+    <button onclick="startGame('medium')">Medium</button>
+    <button onclick="startGame('hard')">Hard</button>
+</div>
+
+<div id="game-board"></div>
+
+<div id="win-message">🎉 All monsters matched! 🎉</div>
+
+<script>
+/* -----------------------------------
+   SOUND EFFECTS (Replace with your own)
+-------------------------------------*/
+const flipSound = new Audio("sounds/flip.mp3");
+const matchSound = new Audio("sounds/match.mp3");
+const winSound = new Audio("sounds/win.mp3");
+
+/* -----------------------------------
+   MONSTER IMAGE SETS
+-------------------------------------*/
+const monsterImages = {
+    easy: [
+        "images/mammott.png",
+        "images/furcorn.png",
+        "images/toejammer.png",
+        "images/entbrat.png"
+    ],
+    medium: [
+        "images/mammott.png",
+        "images/furcorn.png",
+        "images/toejammer.png",
+        "images/pompom.png",
+        "images/tweedle.png",
+        "images/drumpler.png"
+    ],
+    hard: [
+        "images/mammott.png",
+        "images/furcorn.png",
+        "images/toejammer.png",
+        "images/pompom.png",
+        "images/tweedle.png",
+        "images/drumpler.png",
+        "images/reef.png",
+        "images/quibble.png",
+        "images/thumpies.png",
+        "images/reedling.png"
+    ]
+};
+
+let cardArray = [];
+let firstCard = null;
+let secondCard = null;
+let lockBoard = false;
+let matchesFound = 0;
+let totalMatches = 0;
+
+KinderPengui11, [17/11/2025 12:41 AM]
+/* -----------------------------------
+   START GAME
+-------------------------------------*/
+function startGame(difficulty) {
+    const board = document.getElementById("game-board");
+    board.innerHTML = "";
+    document.getElementById("win-message").style.display = "none";
+
+    let monsters = [...monsterImages[difficulty]];
+    totalMatches = monsters.length;
+
+    cardArray = [...monsters, ...monsters].sort(() => Math.random() - 0.5);
+    matchesFound = 0;
+
+    // Grid automatically adjusts based on card count
+    let columns = Math.ceil(Math.sqrt(cardArray.length));
+    board.style.gridTemplateColumns = repeat(${columns}, minmax(70px, 1fr));
+
+    // Build cards
+    cardArray.forEach(img => {
+        const card = document.createElement("div");
+        card.classList.add("card");
+        card.dataset.img = img;
+
+        card.innerHTML = 
+            <img class="front" src="${img}">
+            <div class="back"></div>
+        ;
+
+        card.addEventListener("click", flipCard);
+        board.appendChild(card);
+    });
+}
+
+/* -----------------------------------
+   FLIPPING CARDS
+-------------------------------------*/
+function flipCard() {
+    if (lockBoard || this === firstCard) return;
+
+    flipSound.play();
+    this.classList.add("flip");
+
+    if (!firstCard) {
+        firstCard = this;
+        return;
+    }
+
+    secondCard = this;
+    lockBoard = true;
+
+    checkMatch();
+}
+
+/* -----------------------------------
+   MATCH OR NOT?
+-------------------------------------*/
+function checkMatch() {
+    const isMatch = firstCard.dataset.img === secondCard.dataset.img;
+
+    if (isMatch) {
+        matchSound.play();
+        disableCards();
+    } else {
+        unflipCards();
+    }
+}
+
+function disableCards() {
+    firstCard.removeEventListener("click", flipCard);
+    secondCard.removeEventListener("click", flipCard);
+
+    matchesFound++;
+    if (matchesFound === totalMatches) {
+        winSound.play();
+        document.getElementById("win-message").style.display = "block";
+    }
+
+    resetBoard();
+}
+
+function unflipCards() {
+    setTimeout(() => {
+        firstCard.classList.remove("flip");
+        secondCard.classList.remove("flip");
+        resetBoard();
+    }, 900);
+}
+
+function resetBoard() {
+    [firstCard, secondCard, lockBoard] = [null, null, false];
+}
+</script>
+
+</body>
+</html>
